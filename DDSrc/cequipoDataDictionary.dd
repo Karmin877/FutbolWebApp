@@ -31,6 +31,55 @@ Class cequipoDataDictionary is a DataDictionary
 
     End_Procedure
 
+    // Validacion previa al guardado: impedir superar EquiposMax de la liga destino
+    Function Validate_Save Returns Integer
+        Integer iRet iEquipoID iNuevaLigaID iEquiposActuales iEquiposMax
+        Boolean bComprobarLimite
+
+        Forward Get Validate_Save to iRet
+        If (iRet <> 0) Function_Return iRet
+
+        Get Field_Current_Value Field equipo.ID to iEquipoID
+        Get File_Field_Current_Value File_Field liga.ID to iNuevaLigaID
+        Get File_Field_Current_Value File_Field liga.Equipos to iEquiposActuales
+        Get File_Field_Current_Value File_Field liga.EquiposMax to iEquiposMax
+
+        Move False to bComprobarLimite
+        If (iEquipoID = 0) Begin
+            // Equipo nuevo: siempre suma 1 a la liga seleccionada
+            Move True to bComprobarLimite
+        End
+        Else Begin
+            // Equipo existente: solo comprobar si ha cambiado de liga (File Buffer guarda el valor antiguo)
+            If (equipo.ID = iEquipoID and equipo.LigaID <> iNuevaLigaID) Begin
+                Move True to bComprobarLimite
+            End
+        End
+
+        If (bComprobarLimite and iNuevaLigaID <> 0) Begin
+            If (iEquiposActuales >= iEquiposMax) Begin
+                Send UserError "No se puede guardar el equipo porque la liga seleccionada ya ha alcanzado el máximo de equipos permitido." "Límite de Liga"
+                Function_Return 1
+            End
+        End
+
+        Function_Return 0
+    End_Function
+
+    // Evento de guardado: suma 1 al contador de la liga en el File Buffer
+    Procedure Update
+        Forward Send Update
+        Add 1 to liga.Equipos
+    End_Procedure
+
+    // Evento de deshacer (al editar o borrar): resta 1 al contador de la liga antigua en el File Buffer
+    Procedure Backout
+        Forward Send Backout
+        If (liga.Equipos > 0) Begin
+            Subtract 1 from liga.Equipos
+        End
+    End_Procedure
+
     // Validacion previa al borrado para evitar el error 1451 de MySQL
     Function Validate_Delete Returns Integer
         Integer iRet iEquipoID

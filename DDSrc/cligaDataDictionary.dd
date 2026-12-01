@@ -33,4 +33,26 @@ Class cligaDataDictionary is a DataDictionary
 
     End_Procedure
 
+    // Validacion: EquiposMax debe ser positivo y mayor o igual que los equipos actuales
+    Function Validate_Save Returns Integer
+        Integer iRet iEquipos iEquiposMax
+        Forward Get Validate_Save to iRet
+        If (iRet <> 0) Function_Return iRet
+
+        Get Field_Current_Value Field liga.Equipos to iEquipos
+        Get Field_Current_Value Field liga.EquiposMax to iEquiposMax
+
+        If (iEquiposMax <= 0) Begin
+            Send UserError "El máximo de equipos debe ser mayor que 0." "Validación"
+            Function_Return 1
+        End
+
+        If (iEquiposMax < iEquipos) Begin
+            Send UserError "El máximo de equipos no puede ser menor que los equipos actuales de la liga." "Validación"
+            Function_Return 1
+        End
+
+        Function_Return 0
+    End_Function
+
 End_Class
