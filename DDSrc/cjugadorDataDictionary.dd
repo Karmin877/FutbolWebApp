@@ -4,6 +4,12 @@ Open jugador
 Open jugadorposicion
 Open equipo
 
+Object oJugador_Nacionalidad_VT is a CodeValidationTable
+    Set Type_Value to "NACION"
+    Set Allow_Blank_State to True
+    Set Table_Title to "Nacionalidades"
+End_Object
+
 Class cjugadorDataDictionary is a DataDictionary
     
     Procedure Construct_Object
@@ -12,6 +18,16 @@ Class cjugadorDataDictionary is a DataDictionary
 
         Set Add_Server_File to equipo.File_Number
         Set Add_Client_File to jugadorposicion.File_Number
+
+        // Proteger clave primaria
+        Set Key_Field_State Field jugador.ID to True
+
+        // Campos obligatorios (NOT NULL en MySQL)
+        Set Field_Option Field jugador.Nombre DD_REQUIRED to True
+        Set Field_Option Field jugador.Apellido DD_REQUIRED to True
+
+        // Validacion de nacionalidad mediante CodeType / CodeMast
+        Set Field_Value_Table Field jugador.Nacionalidad to oJugador_Nacionalidad_VT
 
         // Limpieza automatica en cascada de las asignaciones intermedias del jugador
         Set Cascade_Delete_State to True

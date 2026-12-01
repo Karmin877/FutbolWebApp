@@ -1,5 +1,4 @@
-﻿// DDSrc/cposicionDataDictionary.dd
-Use DataDict.pkg
+﻿Use DataDict.pkg
 
 Open posicion
 Open jugadorposicion
@@ -12,6 +11,15 @@ Class cposicionDataDictionary is a DataDictionary
 
         Set Add_Client_File to jugadorposicion.File_Number
 
+        // Proteger clave primaria
+        Set Key_Field_State Field posicion.ID to True
+
+        // Campos obligatorios (NOT NULL en MySQL)
+        Set Field_Option Field posicion.Nombre DD_REQUIRED to True
+
+        // Borrado en cascada en jugadorposicion (coherente con ON DELETE CASCADE en MySQL)
+        Set Cascade_Delete_State to True
+
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True
@@ -19,40 +27,5 @@ Class cposicionDataDictionary is a DataDictionary
         Set Foreign_Field_Option DD_DEFAULT DD_NOPUT to True
 
     End_Procedure
-
-    // Validacion para impedir borrar posiciones asignadas a jugadores
-    Function Validate_Delete Returns Integer
-        Integer iRet iPosID
-        Boolean bAsignada
-        Forward Get Validate_Delete to iRet
-        If (iRet <> 0) Function_Return iRet
-
-        Move posicion.ID to iPosID
-        Move False to bAsignada
-
-        // Comprobacion en jugadorposicion
-        Clear jugadorposicion
-        Move iPosID to jugadorposicion.PosicionID
-        Find ge jugadorposicion by Index.1
-        While (Found and not(bAsignada))
-            If (jugadorposicion.PosicionID = iPosID) Begin
-                Move True to bAsignada
-            End
-            Else Begin
-                // Salir del bucle si ya cambio el PosicionID
-                Find gt jugadorposicion by Index.1
-                If (not(Found) or jugadorposicion.PosicionID <> iPosID) Begin
-                    Break
-                End
-            End
-        Loop
-
-        If (bAsignada) Begin
-            Send UserError "No se puede eliminar la posición porque está asignada a uno o más jugadores." "Restricción de Borrado"
-            Function_Return 1
-        End
-
-        Function_Return 0
-    End_Function
 
 End_Class

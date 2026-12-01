@@ -1,8 +1,13 @@
-﻿// DDSrc/centrenadorDataDictionary.dd
-Use DataDict.pkg
+﻿Use DataDict.pkg
 
 Open entrenador
 Open equipo
+
+Object oEntrenador_Nacionalidad_VT is a CodeValidationTable
+    Set Type_Value to "NACION"
+    Set Allow_Blank_State to True
+    Set Table_Title to "Nacionalidades"
+End_Object
 
 Class centrenadorDataDictionary is a DataDictionary
     
@@ -11,6 +16,19 @@ Class centrenadorDataDictionary is a DataDictionary
         Set Main_File to entrenador.File_Number
 
         Set Add_Server_File to equipo.File_Number
+
+        // Proteger clave primaria
+        Set Key_Field_State Field entrenador.ID to True
+
+        // Campos obligatorios (NOT NULL en MySQL)
+        Set Field_Option Field entrenador.Nombre DD_REQUIRED to True
+        Set Field_Option Field entrenador.Apellido DD_REQUIRED to True
+
+        // Validacion de nacionalidad mediante CodeType / CodeMast
+        Set Field_Value_Table Field entrenador.Nacionalidad to oEntrenador_Nacionalidad_VT
+
+        // Permitir guardar entrenador sin equipo (padre nulo)
+        Set ParentNullAllowed equipo.File_Number to True
 
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True

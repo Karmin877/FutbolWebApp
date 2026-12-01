@@ -84,18 +84,34 @@ Object oZoomLiga is a cWebView
 
         Object oligaNombre is a cWebForm
             Entry_Item liga.Nombre
-            Set piColumnSpan to 12
-            Set piColumnIndex to 0
+            Set piColumnSpan to 10
+            Set piColumnIndex to 2
             Set peLabelPosition to lpTop
             Set psLabel to "Nombre"
         End_Object
 
         Object oligaPais is a cWebForm
             Entry_Item liga.Pais
-            Set piColumnSpan to 12
+            Set piColumnSpan to 6
             Set piColumnIndex to 0
             Set peLabelPosition to lpTop
             Set psLabel to "País"
+        End_Object
+
+        Object oligaEquipos is a cWebForm
+            Entry_Item liga.Equipos
+            Set piColumnSpan to 3
+            Set piColumnIndex to 6
+            Set peLabelPosition to lpTop
+            Set psLabel to "Equipos Actuales"
+        End_Object
+
+        Object oligaEquiposMax is a cWebForm
+            Entry_Item liga.EquiposMax
+            Set piColumnSpan to 3
+            Set piColumnIndex to 9
+            Set peLabelPosition to lpTop
+            Set psLabel to "Equipos Máximo"
         End_Object
 
         // Navegacion FromParent (Paso 2): Lista de equipos de esta liga embebida en ZoomLiga

@@ -1,5 +1,4 @@
-﻿// DDSrc/cligaDataDictionary.dd
-Use DataDict.pkg
+﻿Use DataDict.pkg
 
 Open liga
 Open equipo
@@ -12,6 +11,20 @@ Class cligaDataDictionary is a DataDictionary
 
         Set Add_Client_File to equipo.File_Number
 
+        // Proteger clave primaria
+        Set Key_Field_State Field liga.ID to True
+
+        // Campos obligatorios (NOT NULL en MySQL)
+        Set Field_Option Field liga.Nombre DD_REQUIRED to True
+        Set Field_Option Field liga.Pais DD_REQUIRED to True
+        Set Field_Option Field liga.EquiposMax DD_REQUIRED to True
+
+        // El contador de equipos no debe editarlo el usuario manualmente
+        Set Field_Option Field liga.Equipos DD_DISPLAYONLY to True
+
+        // Borrado en cascada de equipos (coherente con ON DELETE CASCADE en MySQL)
+        Set Cascade_Delete_State to True
+
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True
@@ -19,37 +32,5 @@ Class cligaDataDictionary is a DataDictionary
         Set Foreign_Field_Option DD_DEFAULT DD_NOPUT to True
 
     End_Procedure
-
-    // Validacion para impedir borrar ligas que contengan equipos registrados
-    Function Validate_Delete Returns Integer
-        Integer iRet iLigaID
-        Boolean bTieneEquipos
-        Forward Get Validate_Delete to iRet
-        If (iRet <> 0) Function_Return iRet
-
-        Move liga.ID to iLigaID
-        Move False to bTieneEquipos
-
-        // Comprobacion en equipo (Index.2 / campo LigaID)
-        Clear equipo
-        Move iLigaID to equipo.LigaID
-        Find ge equipo by Index.2
-        While (Found and not(bTieneEquipos))
-            If (equipo.LigaID = iLigaID) Begin
-                Move True to bTieneEquipos
-            End
-            Else Begin
-                Break
-            End
-            Find gt equipo by Index.2
-        Loop
-
-        If (bTieneEquipos) Begin
-            Send UserError "No se puede eliminar la liga porque tiene equipos asignados. Elimine o reasigne los equipos primero." "Restricción de Integridad"
-            Function_Return 1
-        End
-
-        Function_Return 0
-    End_Function
 
 End_Class

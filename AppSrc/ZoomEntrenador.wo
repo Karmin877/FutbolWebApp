@@ -7,6 +7,7 @@ Use cWebPanel.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebForm.pkg
+Use cWebCombo.pkg
 Use cWebButton.pkg
 
 Use cligaDataDictionary.dd
@@ -39,7 +40,7 @@ Object oZoomEntrenador is a cWebView
     Object oentrenador_DD is a centrenadorDataDictionary
         Set DDO_Server to oequipo_DD
 
-        // Inyeccion de FK obligatoria antes del INSERT en MySQL
+        // Inyeccion de FK si hay equipo seleccionado antes del INSERT en MySQL
         Procedure Creating
             String sEqID
             Forward Send Creating
@@ -52,25 +53,6 @@ Object oZoomEntrenador is a cWebView
                 Move (Integer(sEqID)) to entrenador.EquipoID
             End
         End_Procedure
-
-        // Validacion: asegurar que tenga un equipo asignado
-        Function Validate_Save Returns Integer
-            Integer iRet iEqID
-            Forward Get Validate_Save to iRet
-            If (iRet <> 0) Function_Return iRet
-
-            Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEqID
-            If (iEqID = 0 and equipo.ID <> 0) Begin
-                Move equipo.ID to iEqID
-            End
-
-            If (iEqID = 0) Begin
-                Send UserError "Debe seleccionar un equipo antes de guardar." "Validación"
-                Function_Return 1
-            End
-
-            Function_Return 0
-        End_Function
     End_Object 
 
     Set Main_DD to oentrenador_DD
@@ -111,7 +93,7 @@ Object oZoomEntrenador is a cWebView
             Set psLabel to "Apellido"
         End_Object 
 
-        Object oentrenadorNacionalidad is a cWebForm
+        Object oentrenadorNacionalidad is a cWebCombo
             Entry_Item entrenador.Nacionalidad
             Set piColumnSpan to 6
             Set piColumnIndex to 0
@@ -133,6 +115,41 @@ Object oZoomEntrenador is a cWebView
                 Send NavigatePath
             End_Procedure
         End_Object 
+
+        // Boton para despedir entrenador (dejar EquipoID a NULL en MySQL)
+        Object oBtnDespedir is a cWebButton
+            Set piColumnSpan to 12
+            Set piColumnIndex to 0
+            Set psCaption to "DESPEDIR ENTRENADOR"
+            Set psCSSClass to "WebButtonDefault"
+
+            Procedure OnClick
+                Integer iEntrenadorID
+
+                Get Field_Current_Value of oentrenador_DD Field entrenador.ID to iEntrenadorID
+                If (iEntrenadorID <> 0) Begin
+                    Clear entrenador
+                    Move iEntrenadorID to entrenador.ID
+                    Find eq entrenador by Index.1
+                    If (Found) Begin
+                        Reread entrenador
+                            Move 0 to entrenador.EquipoID
+                            SaveRecord entrenador
+                        Unlock
+                    End
+
+                    // Limpiar estructura DDO y recargar el entrenador ya sin equipo
+                    Send Clear_All of oentrenador_DD
+                    Clear entrenador
+                    Move iEntrenadorID to entrenador.ID
+                    Send Find of oentrenador_DD EQ 1
+
+                    WebSet psEquipoID of oZoomEntrenador to ""
+                    Send SetActionButtons of oZoomEntrenador
+                    Send ShowInfoBox "El entrenador ha sido despedido y ya no tiene equipo asignado." "Entrenador despedido"
+                End
+            End_Procedure
+        End_Object
 
         // Boton directo visible en panel
         Object oBtnEliminarDirecto is a cWebButton
@@ -192,6 +209,7 @@ Object oZoomEntrenador is a cWebView
     Procedure SetActionButtons
         tWebNavigateData NavigateData
         Boolean bHasRecord bIsNew
+        Integer iEquipoID
         Handle hoDD
 
         Get Server to hoDD
@@ -206,11 +224,14 @@ Object oZoomEntrenador is a cWebView
             If (entrenador.ID <> 0) Move True to bHasRecord
         End
 
+        Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEquipoID
+
         WebSet pbRender of oEditBtn to False
         WebSet pbRender of oSaveBtn to False
         WebSet pbRender of oCancelChangesBtn to False
         WebSet pbRender of oDeleteBtn to bHasRecord
         WebSet pbRender of oBtnEliminarDirecto to bHasRecord
+        WebSet pbRender of oBtnDespedir to (bHasRecord and (iEquipoID <> 0))
 
         If (NavigateData.bReadOnly and not(bIsNew)) Begin
             WebSet pbRender of oEditBtn to True
