@@ -8,6 +8,7 @@ Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebColumnButton.pkg
 Use cWebColumn.pkg
+Use cWebColumnCombo.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -66,7 +67,7 @@ Object oSelectEntrenador is a cWebView
             Set piWidth to 400
         End_Object 
 
-        Object oentrenadorNacionalidad is a cWebColumn
+        Object oentrenadorNacionalidad is a cWebColumnCombo
             Entry_Item entrenador.Nacionalidad
             Set psCaption to "Nacionalidad"
             Set piWidth to 300
@@ -205,6 +206,12 @@ Object oSelectEntrenador is a cWebView
 
         WebSet pbRender of oNewButton to True
         WebSet pbRender of oDetailButton to True
+    End_Procedure
+
+    // Refrescar la lista al volver de ZoomEntrenador (cambio de nacionalidad, despido o equipo)
+    Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
+        Forward Send OnNavigateBack NavigateData hoInvokingView
+        Send GridRefresh of oList
     End_Procedure
 
 End_Object

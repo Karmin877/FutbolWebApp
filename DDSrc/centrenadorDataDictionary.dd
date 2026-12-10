@@ -20,12 +20,19 @@ Class centrenadorDataDictionary is a DataDictionary
         // Proteger clave primaria
         Set Key_Field_State Field entrenador.ID to True
 
+        // Bloquear modificacion de Nombre y Apellido (NOENTER + NOPUT)
+        Set Field_Option Field entrenador.Nombre DD_DISPLAYONLY to True
+        Set Field_Option Field entrenador.Apellido DD_DISPLAYONLY to True
+
         // Campos obligatorios (NOT NULL en MySQL)
         Set Field_Option Field entrenador.Nombre DD_REQUIRED to True
         Set Field_Option Field entrenador.Apellido DD_REQUIRED to True
+        // Descomenta la siguiente linea SOLO si Nacionalidad es NOT NULL en MySQL:
+        // Set Field_Option Field entrenador.Nacionalidad DD_REQUIRED to True
 
         // Validacion de nacionalidad mediante CodeType / CodeMast
         Set Field_Value_Table Field entrenador.Nacionalidad to oEntrenador_Nacionalidad_VT
+        Set Field_Class_Name Field entrenador.Nacionalidad to "cWebCombo"
 
         // Permitir guardar entrenador sin equipo (padre nulo)
         Set ParentNullAllowed equipo.File_Number to True

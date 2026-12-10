@@ -22,12 +22,19 @@ Class cjugadorDataDictionary is a DataDictionary
         // Proteger clave primaria
         Set Key_Field_State Field jugador.ID to True
 
+        // Bloquear modificacion de Nombre y Apellido (NOENTER + NOPUT)
+        Set Field_Option Field jugador.Nombre DD_DISPLAYONLY to True
+        Set Field_Option Field jugador.Apellido DD_DISPLAYONLY to True
+
         // Campos obligatorios (NOT NULL en MySQL)
         Set Field_Option Field jugador.Nombre DD_REQUIRED to True
         Set Field_Option Field jugador.Apellido DD_REQUIRED to True
+        // Descomenta la siguiente linea SOLO si Nacionalidad es NOT NULL en MySQL:
+        // Set Field_Option Field jugador.Nacionalidad DD_REQUIRED to True
 
         // Validacion de nacionalidad mediante CodeType / CodeMast
         Set Field_Value_Table Field jugador.Nacionalidad to oJugador_Nacionalidad_VT
+        Set Field_Class_Name Field jugador.Nacionalidad to "cWebCombo"
 
         // Limpieza automatica en cascada de las asignaciones intermedias del jugador
         Set Cascade_Delete_State to True

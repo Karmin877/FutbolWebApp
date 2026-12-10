@@ -8,6 +8,7 @@ Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebColumnButton.pkg
 Use cWebColumn.pkg
+Use cWebColumnCombo.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -57,19 +58,25 @@ Object oSelectJugador is a cWebView
         Object ojugadorNombre is a cWebColumn
             Entry_Item jugador.Nombre
             Set psCaption to "Nombre"
-            Set piWidth to 450
+            Set piWidth to 400
         End_Object 
 
         Object ojugadorApellido is a cWebColumn
             Entry_Item jugador.Apellido
             Set psCaption to "Apellido"
-            Set piWidth to 450
+            Set piWidth to 400
+        End_Object 
+
+        Object ojugadorNacionalidad is a cWebColumnCombo
+            Entry_Item jugador.Nacionalidad
+            Set psCaption to "Nacionalidad"
+            Set piWidth to 300
         End_Object 
 
         Object oequipoNombre is a cWebColumn
             Entry_Item equipo.Nombre
             Set psCaption to "Equipo"
-            Set piWidth to 500
+            Set piWidth to 400
         End_Object 
 
         // Boton para editar/ver detalle del jugador seleccionado
@@ -199,6 +206,12 @@ Object oSelectJugador is a cWebView
 
         WebSet pbRender of oNewButton to True
         WebSet pbRender of oDetailButton to True
+    End_Procedure
+
+    // Refrescar la lista al volver de ZoomJugador (cambio de nacionalidad o equipo)
+    Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
+        Forward Send OnNavigateBack NavigateData hoInvokingView
+        Send GridRefresh of oList
     End_Procedure
 
 End_Object

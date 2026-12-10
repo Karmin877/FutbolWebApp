@@ -19,6 +19,9 @@ Class cequipoDataDictionary is a DataDictionary
         // Proteger clave primaria
         Set Key_Field_State Field equipo.ID to True
 
+        // Bloquear modificacion de Nombre (NOENTER + NOPUT)
+        Set Field_Option Field equipo.Nombre DD_DISPLAYONLY to True
+
         // Campos obligatorios (NOT NULL en MySQL)
         Set Field_Option Field equipo.Nombre DD_REQUIRED to True
 

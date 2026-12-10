@@ -101,52 +101,68 @@ Object oZoomEntrenador is a cWebView
             Set psLabel to "Nacionalidad"
         End_Object 
 
-        Object oequipoNombre is a cWebForm
-            Entry_Item equipo.Nombre
+        // Desplegable cargado dinamicamente con los equipos de la BD
+        Object oComboEquipo is a cWebCombo
             Set piColumnSpan to 6
             Set piColumnIndex to 6
             Set peLabelPosition to lpTop
             Set psLabel to "Equipo"
-            Set pbPromptButton to True
+            Set pbServerOnChange to True
 
-            WebRegisterPath ntNavigateForward oSelectEquipo
+            Procedure OnFill
+                Integer iSavedEquipoID
 
-            Procedure OnPrompt
-                Send NavigatePath
+                Move equipo.ID to iSavedEquipoID
+
+                Send AddComboItem "0" "(Sin equipo)"
+
+                Clear equipo
+                Find gt equipo by Index.1
+                While (Found)
+                    Send AddComboItem (String(equipo.ID)) (Trim(equipo.Nombre))
+                    Find gt equipo by Index.1
+                Loop
+
+                // Restaurar el buffer de equipo para no alterar el estado de oequipo_DD
+                Clear equipo
+                If (iSavedEquipoID <> 0) Begin
+                    Move iSavedEquipoID to equipo.ID
+                    Find eq equipo by Index.1
+                End
+            End_Procedure
+
+            Procedure OnChange String sNewValue String sOldValue
+                Send AplicarEquipoDesdeCombo of oZoomEntrenador
             End_Procedure
         End_Object 
 
-        // Boton para despedir entrenador (dejar EquipoID a NULL en MySQL)
+        // Boton para despedir entrenador (dejar EquipoID a NULL en MySQL usando el DD)
         Object oBtnDespedir is a cWebButton
             Set piColumnSpan to 12
             Set piColumnIndex to 0
-            Set psCaption to "DESPEDIR ENTRENADOR"
+            Set psCaption to "Despedir"
             Set psCSSClass to "WebButtonDefault"
 
             Procedure OnClick
-                Integer iEntrenadorID
+                Integer iEntrenadorID iEquipoID
 
                 Get Field_Current_Value of oentrenador_DD Field entrenador.ID to iEntrenadorID
-                If (iEntrenadorID <> 0) Begin
-                    Clear entrenador
-                    Move iEntrenadorID to entrenador.ID
-                    Find eq entrenador by Index.1
-                    If (Found) Begin
-                        Reread entrenador
-                            Move 0 to entrenador.EquipoID
-                            SaveRecord entrenador
-                        Unlock
+                Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEquipoID
+
+                If (iEntrenadorID <> 0 and iEquipoID <> 0) Begin
+                    // Clear limpia SOLO el DDO padre (no usar Request_Clear porque limpiaria el entrenador)
+                    Send Clear of oequipo_DD
+                    Set Field_Changed_Value of oentrenador_DD Field entrenador.EquipoID to 0
+
+                    Move False to Err
+                    Send Request_Save of oentrenador_DD
+
+                    If (not(Err)) Begin
+                        WebSet psEquipoID of oZoomEntrenador to ""
+                        Send SyncComboEquipo of oZoomEntrenador
+                        Send SetActionButtons of oZoomEntrenador
+                        Send ShowInfoBox "El entrenador ha sido despedido y ya no tiene equipo asignado." "Entrenador despedido"
                     End
-
-                    // Limpiar estructura DDO y recargar el entrenador ya sin equipo
-                    Send Clear_All of oentrenador_DD
-                    Clear entrenador
-                    Move iEntrenadorID to entrenador.ID
-                    Send Find of oentrenador_DD EQ 1
-
-                    WebSet psEquipoID of oZoomEntrenador to ""
-                    Send SetActionButtons of oZoomEntrenador
-                    Send ShowInfoBox "El entrenador ha sido despedido y ya no tiene equipo asignado." "Entrenador despedido"
                 End
             End_Procedure
         End_Object
@@ -171,6 +187,7 @@ Object oZoomEntrenador is a cWebView
             Set psCaption to "Save"
 
             Procedure OnClick
+                Send AplicarEquipoDesdeCombo of oZoomEntrenador
                 Send Request_Save
             End_Procedure
         End_Object 
@@ -202,9 +219,42 @@ Object oZoomEntrenador is a cWebView
 
             Procedure OnClick
                 Send RefreshRecord
+                Send SyncComboEquipo of oZoomEntrenador
             End_Procedure
         End_Object 
     End_Object 
+
+    // Sincroniza el valor visual del combo con el EquipoID actual del DD
+    Procedure SyncComboEquipo
+        Integer iEqID
+        Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEqID
+        WebSet psValue of oComboEquipo to (String(iEqID))
+    End_Procedure
+
+    // Aplica el equipo elegido en el combo al DDO padre (oequipo_DD) y a la FK (entrenador.EquipoID)
+    Procedure AplicarEquipoDesdeCombo
+        String sVal
+        Integer iEqID iActualEqID
+
+        WebGet psValue of oComboEquipo to sVal
+        Move (Integer(sVal)) to iEqID
+        Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iActualEqID
+
+        If (iEqID <> iActualEqID or (iEqID <> 0 and equipo.ID <> iEqID)) Begin
+            If (iEqID <> 0) Begin
+                Clear equipo
+                Move iEqID to equipo.ID
+                Send Find of oequipo_DD EQ 1
+                WebSet psEquipoID to (String(iEqID))
+                Set Field_Changed_Value of oentrenador_DD Field entrenador.EquipoID to iEqID
+            End
+            Else Begin
+                Send Clear of oequipo_DD
+                WebSet psEquipoID to ""
+                Set Field_Changed_Value of oentrenador_DD Field entrenador.EquipoID to 0
+            End
+        End
+    End_Procedure
 
     Procedure SetActionButtons
         tWebNavigateData NavigateData
@@ -235,10 +285,12 @@ Object oZoomEntrenador is a cWebView
 
         If (NavigateData.bReadOnly and not(bIsNew)) Begin
             WebSet pbRender of oEditBtn to True
+            WebSet pbEnabled of oComboEquipo to False
         End
         Else Begin
             WebSet pbRender of oSaveBtn to True
             WebSet pbRender of oCancelChangesBtn to True
+            WebSet pbEnabled of oComboEquipo to True
         End
     End_Procedure
 
@@ -252,12 +304,7 @@ Object oZoomEntrenador is a cWebView
 
     Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
         Forward Send OnNavigateBack NavigateData hoInvokingView
-
-        If (equipo.ID <> 0) Begin
-            Send Find of oequipo_DD EQ 1
-            WebSet psEquipoID to (String(equipo.ID))
-            Set Field_Changed_Value of oentrenador_DD Field entrenador.EquipoID to equipo.ID
-        End
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 
@@ -312,11 +359,13 @@ Object oZoomEntrenador is a cWebView
             End
         End
 
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 
     Procedure OnShow
         Forward Send OnShow
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 

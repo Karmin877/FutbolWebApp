@@ -109,24 +109,44 @@ Object oZoomJugador is a cWebView
 
         Object ojugadorNacionalidad is a cWebCombo
             Entry_Item jugador.Nacionalidad
-            Set piColumnSpan to 12
+            Set piColumnSpan to 6
             Set piColumnIndex to 0
             Set peLabelPosition to lpTop
             Set psLabel to "Nacionalidad"
         End_Object
 
-        Object oequipoNombre is a cWebForm
-            Entry_Item equipo.Nombre
-            Set piColumnSpan to 12
-            Set piColumnIndex to 0
+        // Desplegable cargado dinamicamente con los equipos de la BD
+        Object oComboEquipo is a cWebCombo
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
             Set peLabelPosition to lpTop
             Set psLabel to "Equipo"
-            Set pbPromptButton to True
+            Set pbServerOnChange to True
 
-            WebRegisterPath ntNavigateForward oSelectEquipo
+            Procedure OnFill
+                Integer iSavedEquipoID
 
-            Procedure OnPrompt
-                Send NavigatePath
+                Move equipo.ID to iSavedEquipoID
+
+                Send AddComboItem "0" "(Seleccione equipo)"
+
+                Clear equipo
+                Find gt equipo by Index.1
+                While (Found)
+                    Send AddComboItem (String(equipo.ID)) (Trim(equipo.Nombre))
+                    Find gt equipo by Index.1
+                Loop
+
+                // Restaurar el buffer de equipo para no alterar el estado de oequipo_DD
+                Clear equipo
+                If (iSavedEquipoID <> 0) Begin
+                    Move iSavedEquipoID to equipo.ID
+                    Find eq equipo by Index.1
+                End
+            End_Procedure
+
+            Procedure OnChange String sNewValue String sOldValue
+                Send AplicarEquipoDesdeCombo of oZoomJugador
             End_Procedure
         End_Object
 
@@ -187,6 +207,7 @@ Object oZoomJugador is a cWebView
             Set psCaption to "Save"
 
             Procedure OnClick
+                Send AplicarEquipoDesdeCombo of oZoomJugador
                 Send Request_Save
             End_Procedure
         End_Object
@@ -218,6 +239,7 @@ Object oZoomJugador is a cWebView
 
             Procedure OnClick
                 Send RefreshRecord
+                Send SyncComboEquipo of oZoomJugador
             End_Procedure
         End_Object
 
@@ -241,6 +263,38 @@ Object oZoomJugador is a cWebView
             End_Procedure
         End_Object
     End_Object
+
+    // Sincroniza el valor visual del combo con el EquipoID actual del DD
+    Procedure SyncComboEquipo
+        Integer iEqID
+        Get Field_Current_Value of ojugador_DD Field jugador.EquipoID to iEqID
+        WebSet psValue of oComboEquipo to (String(iEqID))
+    End_Procedure
+
+    // Aplica el equipo elegido en el combo al DDO padre (oequipo_DD) y a la FK (jugador.EquipoID)
+    Procedure AplicarEquipoDesdeCombo
+        String sVal
+        Integer iEqID iActualEqID
+
+        WebGet psValue of oComboEquipo to sVal
+        Move (Integer(sVal)) to iEqID
+        Get Field_Current_Value of ojugador_DD Field jugador.EquipoID to iActualEqID
+
+        If (iEqID <> iActualEqID or (iEqID <> 0 and equipo.ID <> iEqID)) Begin
+            If (iEqID <> 0) Begin
+                Clear equipo
+                Move iEqID to equipo.ID
+                Send Find of oequipo_DD EQ 1
+                WebSet psEquipoID to (String(iEqID))
+                Set Field_Changed_Value of ojugador_DD Field jugador.EquipoID to iEqID
+            End
+            Else Begin
+                Send Clear of oequipo_DD
+                WebSet psEquipoID to ""
+                Set Field_Changed_Value of ojugador_DD Field jugador.EquipoID to 0
+            End
+        End
+    End_Procedure
 
     Procedure SetActionButtons
         tWebNavigateData NavigateData
@@ -272,10 +326,12 @@ Object oZoomJugador is a cWebView
 
         If (NavigateData.bReadOnly and not(bIsNew)) Begin
             WebSet pbRender of oEditBtn to True
+            WebSet pbEnabled of oComboEquipo to False
         End
         Else Begin
             WebSet pbRender of oSaveBtn to True
             WebSet pbRender of oCancelChangesBtn to True
+            WebSet pbEnabled of oComboEquipo to True
         End
     End_Procedure
 
@@ -289,12 +345,7 @@ Object oZoomJugador is a cWebView
 
     Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
         Forward Send OnNavigateBack NavigateData hoInvokingView
-
-        If (equipo.ID <> 0) Begin
-            Send Find of oequipo_DD EQ 1
-            WebSet psEquipoID to (String(equipo.ID))
-            Set Field_Changed_Value of ojugador_DD Field jugador.EquipoID to equipo.ID
-        End
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 
@@ -347,11 +398,13 @@ Object oZoomJugador is a cWebView
             End
         End
 
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 
     Procedure OnShow
         Forward Send OnShow
+        Send SyncComboEquipo
         Send SetActionButtons
     End_Procedure
 
