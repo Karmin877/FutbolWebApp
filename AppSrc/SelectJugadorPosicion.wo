@@ -3,11 +3,13 @@
 //
 
 Use cWebView.pkg
+Use cWebPanel.pkg
+Use cWebGroup.pkg
 Use cWebList.pkg
-Use cWebMenuGroup.pkg
-Use cWebMenuItem.pkg
-Use cWebColumnButton.pkg
 Use cWebColumn.pkg
+Use cWebButton.pkg
+Use cWebDragDropHelper.pkg
+Use cJsonObject.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -22,16 +24,19 @@ Open posicion
 Open jugadorposicion
 
 Object oSelectJugadorPosicion is a cWebView
-    Set psCaption to "Posiciones del Jugador"
+    Set psCaption to "Editar Posiciones del Jugador"
     Set peWebViewStyle to wvsDrilldown
     Set peViewType to vtSelect
     Set piColumnCount to 12
     Set pbShowCaption to False
     Set piMaxWidth to 1024
+    Set Verify_Save_Msg to 0
+    Set Verify_Delete_Msg to 0
 
     { WebProperty=Server }
     Property String psJugadorID ""
 
+    // --- ESTRUCTURA PRINCIPAL DE DDs ---
     Object oliga_DD is a cligaDataDictionary
     End_Object 
 
@@ -52,167 +57,265 @@ Object oSelectJugadorPosicion is a cWebView
         Set Constrain_File to jugador.File_Number
     End_Object 
 
+    // --- SEGUNDA ESTRUCTURA INDEPENDIENTE ---
+    // Sin enlazar a ojugadorposicion_DD para que el Relate de la lista derecha
+    // no altere la seleccion de la lista izquierda
+    Object oPosicionesTotales_DD is a cposicionDataDictionary
+    End_Object
+
     Set Main_DD to ojugadorposicion_DD
     Set Server  to ojugadorposicion_DD
 
-    Object oList is a cWebList
-        Set piColumnSpan to 0
-        Set psCSSClass to "MobileList"
-        Set pbServerOnRowClick to True
-        Set pbFillHeight to True
-        Set pbShowHeader to False
-        Set piSortColumn to 0
+    Object oWebMainPanel is a cWebPanel
+        Set piColumnCount to 12
+        WebSetResponsive piColumnCount rmMobile to 1
 
-        Object oposicionNombre is a cWebColumn
-            Entry_Item posicion.Nombre
-            Set psCaption to "Posición"
-            Set piWidth to 500
-        End_Object 
+        // Lista izquierda: todas las posiciones disponibles en BD
+        Object oListTodasPosiciones is a cWebList
+            Set Server to oPosicionesTotales_DD
+            Set piColumnSpan to 5
+            Set piColumnIndex to 0
+            Set piHeight to 320
+            Set pbShowHeader to True
+            Set pbServerOnRowClick to False
+            Set piSortColumn to 0
 
-        Object ojugadorNombre is a cWebColumn
-            Entry_Item jugador.Nombre
-            Set psCaption to "Jugador"
-            Set piWidth to 500
-        End_Object 
+            Object oTodasPosicionNombre is a cWebColumn
+                Entry_Item posicion.Nombre
+                Set psCaption to "Todas las posiciones"
+                Set piWidth to 400
+            End_Object
+        End_Object
 
-        Object oDetailButton is a cWebColumnButton
-            Set psCaption to "Editar"
-            Set piWidth to 45
-            Set pbFixedWidth to True
-            Set pbResizable to False
-            Set piListRowSpan to 1
-            Set psBtnCssClass to "WebButtonIcon WebIcon_Edit"
-            Set peAlign to alignRight
+        // Columna central con botones de traspaso instantaneo
+        Object oGrpBotones is a cWebGroup
+            Set piColumnSpan to 2
+            Set piColumnIndex to 5
+            Set piColumnCount to 1
+            Set pbShowBorder to False
+            Set pbShowCaption to False
 
-            WebRegisterPath ntNavigateForward oZoomJugadorPosicion
+            Object oBtnAnadir is a cWebButton
+                Set piColumnSpan to 1
+                Set psCaption to "Añadir ->"
+                Set psCSSClass to "WebButtonPrimary"
 
-            Procedure OnClick
-                Send NavigateForward of oZoomJugadorPosicion Self
-            End_Procedure
+                Procedure OnClick
+                    Integer iPosicionID
+                    String sRowId
+                    RowID riPos
 
-            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
-                Integer iElements
-                String sJugID
-                RowID riRowId
+                    WebGet psCurrentRowId of oListTodasPosiciones to sRowId
+                    If (sRowId <> "") Begin
+                        Move (DeserializeRowID(sRowId)) to riPos
+                        If (not(IsNullRowID(riPos))) Begin
+                            Send FindByRowId of oPosicionesTotales_DD posicion.File_Number riPos
+                        End
+                    End
 
-                Move False to NavigateData.bNewRecord
-                Move False to NavigateData.bReadOnly
+                    Get Field_Current_Value of oPosicionesTotales_DD Field posicion.ID to iPosicionID
+                    Send AnadirPosicion of oSelectJugadorPosicion iPosicionID
+                End_Procedure
+            End_Object
 
-                Move (GetRowId(jugadorposicion.File_Number)) to riRowId
-                If (not(IsNullRowID(riRowId))) Begin
-                    Move (SerializeRowID(riRowId)) to NavigateData.sRowId
+            Object oBtnQuitar is a cWebButton
+                Set piColumnSpan to 1
+                Set psCaption to "<- Quitar"
+                Set psCSSClass to "WebButtonAlert"
+
+                Procedure OnClick
+                    String sRowId
+                    WebGet psCurrentRowId of oListPosicionesJugador to sRowId
+                    Send QuitarPosicionPorRowId of oSelectJugadorPosicion sRowId
+                End_Procedure
+            End_Object
+        End_Object
+
+        // Lista derecha: solo las posiciones asignadas al jugador actual
+        Object oListPosicionesJugador is a cWebList
+            Set Server to ojugadorposicion_DD
+            Set piColumnSpan to 5
+            Set piColumnIndex to 7
+            Set piHeight to 320
+            Set pbShowHeader to True
+            Set pbServerOnRowClick to False
+            Set piSortColumn to -1
+
+            Object oJugadorPosicionNombre is a cWebColumn
+                Entry_Item posicion.Nombre
+                Set psCaption to "Posiciones del jugador"
+                Set piWidth to 400
+            End_Object
+        End_Object
+
+        // --- DRAG & DROP BIDIRECCIONAL ENTRE AMBAS LISTAS ---
+        Object oDragDropHelper is a cWebDragDropHelper
+            // Ambas listas como origen y destino usando las constantes nativas de cWebList
+            Send RegisterDragSource oListTodasPosiciones C_WebDragListRow
+            Send RegisterDropTarget oListTodasPosiciones C_WebDropListRow
+
+            Send RegisterDragSource oListPosicionesJugador C_WebDragListRow
+            Send RegisterDropTarget oListPosicionesJugador C_WebDropListRow
+
+            Procedure OnDrop Handle hoDragSource Handle hoDropTarget WebDropPosition eDropPosition
+                Handle hoJsonData hoListTodas hoListJugador
+                tWebListDragData tDragData
+                String sRowId
+                RowID riRow
+                Integer iPosicionID
+                Boolean bHasRec
+
+                Move (oListTodasPosiciones(oWebMainPanel(oSelectJugadorPosicion))) to hoListTodas
+                Move (oListPosicionesJugador(oWebMainPanel(oSelectJugadorPosicion))) to hoListJugador
+
+                // Ignorar si se suelta sobre la misma lista de origen
+                If (hoDragSource = hoDropTarget) Begin
+                    Procedure_Return
                 End
 
-                WebGet psJugadorID of oSelectJugadorPosicion to sJugID
-                If (sJugID = "" and jugador.ID <> 0) Move (String(jugador.ID)) to sJugID
+                // Leer el JSON de DragData directamente para evitar la conversion Variant -> Struct
+                Get phoJsonDragData of hoDragSource to hoJsonData
+                If (hoJsonData = C_WebUnresolvedObject or hoJsonData = 0) Begin
+                    Procedure_Return
+                End
 
-                Move (SizeOfArray(NavigateData.NamedValues)) to iElements
-                Move "JugadorID" to NavigateData.NamedValues[iElements].sName
-                Move sJugID      to NavigateData.NamedValues[iElements].sValue
+                If (not(IsOfJsonType(hoJsonData, jsonTypeObject))) Begin
+                    Procedure_Return
+                End
 
-                Move (SizeOfArray(NavigateData.NamedValues)) to iElements
-                Move "JugadorPosicionID" to NavigateData.NamedValues[iElements].sName
-                Move (String(jugadorposicion.ID)) to NavigateData.NamedValues[iElements].sValue
+                Set pbRequireAllMembers of hoJsonData to False
+                Get JsonToDataType of hoJsonData to tDragData
+                Move tDragData.data.sRowID to sRowId
+
+                If (sRowId = "") Begin
+                    Procedure_Return
+                End
+
+                // Izquierda -> Derecha: anadir la posicion arrastrada usando su RowID
+                If (hoDragSource = hoListTodas and hoDropTarget = hoListJugador) Begin
+                    Move (DeserializeRowID(sRowId)) to riRow
+                    If (not(IsNullRowID(riRow))) Begin
+                        Send FindByRowId of oPosicionesTotales_DD posicion.File_Number riRow
+                        Get HasRecord of oPosicionesTotales_DD to bHasRec
+                        If (bHasRec) Begin
+                            Get Field_Current_Value of oPosicionesTotales_DD Field posicion.ID to iPosicionID
+                            Send AnadirPosicion of oSelectJugadorPosicion iPosicionID
+                        End
+                    End
+                End
+                // Derecha -> Izquierda: quitar la posicion arrastrada usando su RowID
+                Else If (hoDragSource = hoListJugador and hoDropTarget = hoListTodas) Begin
+                    Send QuitarPosicionPorRowId of oSelectJugadorPosicion sRowId
+                End
             End_Procedure
-        End_Object 
+        End_Object
+    End_Object
 
-        WebRegisterPath ntNavigateForward oZoomJugadorPosicion
+    // Garantiza que ojugador_DD tiene cargado el jugador actual de la vista
+    Function AsegurarJugadorCargado Returns Integer
+        Integer iJugadorID
+        String sJugID
 
-        Procedure OnRowClick String sRowId
-            tWebNavigateData NavigateData
-            Get GetNavigateData to NavigateData
-
-            Case Begin
-                Case (NavigateData.eNavigateType = nfFromChild)
-                    Send NavigateClose Self
-                    Case Break
-
-                Case (NavigateData.eNavigateType = nfFromMain)
-                    Send NavigateClose Self
-                    Case Break
-
-                Case Else
-                    Send NavigateForward of oZoomJugadorPosicion Self
-            Case End
-        End_Procedure
-
-        Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
-            Integer iElements
-            String sJugID
-            RowID riRowId
-
-            Move False to NavigateData.bNewRecord
-            Move False to NavigateData.bReadOnly
-
-            Move (GetRowId(jugadorposicion.File_Number)) to riRowId
-            If (not(IsNullRowID(riRowId))) Begin
-                Move (SerializeRowID(riRowId)) to NavigateData.sRowId
+        Get Field_Current_Value of ojugador_DD Field jugador.ID to iJugadorID
+        If (iJugadorID = 0) Begin
+            WebGet psJugadorID to sJugID
+            If (sJugID <> "" and sJugID <> "0") Begin
+                Move (Integer(sJugID)) to iJugadorID
+                Clear jugador
+                Move iJugadorID to jugador.ID
+                Send Find of ojugador_DD EQ 1
+                Send Rebuild_Constraints of ojugadorposicion_DD
             End
-
-            WebGet psJugadorID of oSelectJugadorPosicion to sJugID
-            If (sJugID = "" and jugador.ID <> 0) Move (String(jugador.ID)) to sJugID
-
-            Move (SizeOfArray(NavigateData.NamedValues)) to iElements
-            Move "JugadorID" to NavigateData.NamedValues[iElements].sName
-            Move sJugID      to NavigateData.NamedValues[iElements].sValue
-
-            Move (SizeOfArray(NavigateData.NamedValues)) to iElements
-            Move "JugadorPosicionID" to NavigateData.NamedValues[iElements].sName
-            Move (String(jugadorposicion.ID)) to NavigateData.NamedValues[iElements].sValue
-        End_Procedure
-
-    End_Object 
-
-    Object oActionGroup is a cWebMenuGroup
-
-        Object oSearch is a cWebMenuItem
-            Set psCSSClass to "WebPromptMenuItem"
-            Set psCaption to "Search"
-
-            Procedure OnClick
-                Send Search of oList
-            End_Procedure
-        End_Object 
-
-        Object oNewButton is a cWebMenuItem
-            Set psCSSClass to "WebClearMenuItem"
-            Set psCaption to "New"
-
-            WebRegisterPath ntNavigateForward oZoomJugadorPosicion
-
-            Procedure OnClick
-                Send NavigatePath
-            End_Procedure
-
-            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
-                Integer iElements
-                String sJugID
-                Move True to NavigateData.bNewRecord
-                Move False to NavigateData.bReadOnly
-
-                WebGet psJugadorID of oSelectJugadorPosicion to sJugID
-                If (sJugID = "" and jugador.ID <> 0) Move (String(jugador.ID)) to sJugID
-
-                Move (SizeOfArray(NavigateData.NamedValues)) to iElements
-                Move "JugadorID" to NavigateData.NamedValues[iElements].sName
-                Move sJugID      to NavigateData.NamedValues[iElements].sValue
-            End_Procedure
-        End_Object 
-    End_Object 
-
-    Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
-        String sJugadorID
-        Forward Send OnNavigateBack NavigateData hoInvokingView
-
-        WebGet psJugadorID to sJugadorID
-        If (sJugadorID <> "") Begin
-            Clear jugador
-            Move (Integer(sJugadorID)) to jugador.ID
-            Send Find of ojugador_DD EQ 1
-            Send Rebuild_Constraints of ojugadorposicion_DD
         End
 
-        Send GridRefresh of oList
+        Function_Return iJugadorID
+    End_Function
+
+    // Asigna una posicion al jugador actual validando duplicados con Request_Find + Found
+    Procedure AnadirPosicion Integer iPosicionID
+        Integer iJugadorID
+        Boolean bExiste bPosEncontrada
+
+        Get AsegurarJugadorCargado to iJugadorID
+
+        If (iJugadorID = 0) Begin
+            Send ShowInfoBox "No se ha encontrado el jugador activo." "Error"
+            Procedure_Return
+        End
+
+        If (iPosicionID = 0) Begin
+            Send ShowInfoBox "Selecciona una posición de la lista izquierda." "Aviso"
+            Procedure_Return
+        End
+
+        // 1. Limpiar DD de jugadorposicion antes de buscar
+        Send Clear of ojugadorposicion_DD
+
+        // Reasegurar jugador en ojugador_DD tras el Clear
+        If (not(HasRecord(ojugador_DD)) or jugador.ID <> iJugadorID) Begin
+            Clear jugador
+            Move iJugadorID to jugador.ID
+            Send Find of ojugador_DD EQ 1
+        End
+
+        // 2. Comprobar si ya existe la pareja (JugadorID, PosicionID) por Index.2
+        Move iJugadorID  to jugadorposicion.JugadorID
+        Move iPosicionID to jugadorposicion.PosicionID
+        Send Request_Find of ojugadorposicion_DD EQ jugadorposicion.File_Number 2
+        Move (Found) to bExiste
+
+        If (bExiste) Begin
+            Send ShowInfoBox "Este jugador ya tiene asignada esa posición." "Posición ya asignada"
+            Procedure_Return
+        End
+
+        // 3. No existe: limpiar y cargar oposicion_DD (esto tambien deja limpio al hijo
+        // ojugadorposicion_DD sin borrar despues oposicion_DD antes del Attach)
+        Send Clear of oposicion_DD
+        Move iPosicionID to posicion.ID
+        Send Find of oposicion_DD EQ 1
+        Move (Found) to bPosEncontrada
+
+        If (bPosEncontrada) Begin
+            // Reasegurar que el jugador sigue activo en ojugador_DD
+            If (not(HasRecord(ojugador_DD)) or jugador.ID <> iJugadorID) Begin
+                Clear jugador
+                Move iJugadorID to jugador.ID
+                Send Find of ojugador_DD EQ 1
+            End
+
+            Set Field_Changed_Value of ojugadorposicion_DD Field jugadorposicion.JugadorID  to iJugadorID
+            Set Field_Changed_Value of ojugadorposicion_DD Field jugadorposicion.PosicionID to iPosicionID
+
+            Move False to Err
+            Send Request_Save of ojugadorposicion_DD
+            If (not(Err)) Begin
+                Send FindFromTop of oListPosicionesJugador
+            End
+        End
+    End_Procedure
+
+    // Elimina la relacion jugador-posicion indicada por su RowID serializado
+    Procedure QuitarPosicionPorRowId String sRowId
+        RowID riJugPos
+
+        If (sRowId <> "") Begin
+            Move (DeserializeRowID(sRowId)) to riJugPos
+            If (not(IsNullRowID(riJugPos))) Begin
+                Send FindByRowId of ojugadorposicion_DD jugadorposicion.File_Number riJugPos
+            End
+        End
+
+        If (HasRecord(ojugadorposicion_DD)) Begin
+            Move False to Err
+            Send Request_Delete of ojugadorposicion_DD
+            If (not(Err)) Begin
+                Send FindFromTop of oListPosicionesJugador
+            End
+        End
+        Else Begin
+            Send ShowInfoBox "Selecciona una posición de la lista derecha para quitarla." "Aviso"
+        End
     End_Procedure
 
     Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
@@ -221,6 +324,7 @@ Object oSelectJugadorPosicion is a cWebView
 
         Forward Send OnNavigateForward NavigateData hoInvokingView hoInvokingObject
 
+        Move "" to sJugadorID
         Move (SizeOfArray(NavigateData.NamedValues)) to iCount
         For iIndex from 0 to (iCount - 1)
             If (NavigateData.NamedValues[iIndex].sName = "JugadorID") Begin
@@ -228,7 +332,11 @@ Object oSelectJugadorPosicion is a cWebView
             End
         Loop
 
-        If (sJugadorID <> "") Begin
+        If (sJugadorID = "" and jugador.ID <> 0) Begin
+            Move (String(jugador.ID)) to sJugadorID
+        End
+
+        If (sJugadorID <> "" and sJugadorID <> "0") Begin
             WebSet psJugadorID to sJugadorID
             Clear jugador
             Move (Integer(sJugadorID)) to jugador.ID
@@ -236,8 +344,16 @@ Object oSelectJugadorPosicion is a cWebView
             Send Rebuild_Constraints of ojugadorposicion_DD
         End
 
-        WebSet pbRender of oNewButton to True
-        WebSet pbRender of oDetailButton to True
+        Send FindFromTop of oListTodasPosiciones
+        Send FindFromTop of oListPosicionesJugador
+    End_Procedure
+
+    Procedure OnShow
+        Integer iJugadorID
+        Forward Send OnShow
+        Get AsegurarJugadorCargado to iJugadorID
+        Send FindFromTop of oListTodasPosiciones
+        Send FindFromTop of oListPosicionesJugador
     End_Procedure
 
 End_Object
