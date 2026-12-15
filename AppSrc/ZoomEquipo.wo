@@ -122,6 +122,31 @@ Object oZoomEquipo is a cWebView
             End_Procedure
         End_Object 
 
+        Object oBtnVerJugadores is a cWebButton
+            Set piColumnSpan to 12
+            Set piColumnIndex to 0
+            Set psCaption to "Ver jugadores"
+            Set psCSSClass to "WebButtonPrimary"
+
+            WebRegisterPath ntNavigateForward oSelectJugador
+
+            Procedure OnClick
+                Send NavigateForward of oSelectJugador Self
+            End_Procedure
+
+            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
+                Integer iElements iEquipoID
+                Move False to NavigateData.bReadOnly
+
+                Get Field_Current_Value of oequipo_DD Field equipo.ID to iEquipoID
+                If (iEquipoID = 0) Move equipo.ID to iEquipoID
+
+                Move (SizeOfArray(NavigateData.NamedValues)) to iElements
+                Move "EquipoID" to NavigateData.NamedValues[iElements].sName
+                Move (String(iEquipoID)) to NavigateData.NamedValues[iElements].sValue
+            End_Procedure
+        End_Object
+
         Object oBtnEliminarDirecto is a cWebButton
             Set piColumnSpan to 12
             Set piColumnIndex to 0
@@ -174,6 +199,29 @@ Object oZoomEquipo is a cWebView
                 Send RefreshRecord
             End_Procedure
         End_Object 
+
+        Object oJugadoresBtn is a cWebMenuItem
+            Set psCaption to "Jugadores"
+            Set peActionDisplay to adBoth
+
+            WebRegisterPath ntNavigateForward oSelectJugador
+
+            Procedure OnClick
+                Send NavigateForward of oSelectJugador Self
+            End_Procedure
+
+            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
+                Integer iElements iEquipoID
+                Move False to NavigateData.bReadOnly
+
+                Get Field_Current_Value of oequipo_DD Field equipo.ID to iEquipoID
+                If (iEquipoID = 0) Move equipo.ID to iEquipoID
+
+                Move (SizeOfArray(NavigateData.NamedValues)) to iElements
+                Move "EquipoID" to NavigateData.NamedValues[iElements].sName
+                Move (String(iEquipoID)) to NavigateData.NamedValues[iElements].sValue
+            End_Procedure
+        End_Object
     End_Object 
 
     Procedure SetActionButtons
@@ -198,6 +246,8 @@ Object oZoomEquipo is a cWebView
         WebSet pbRender of oCancelChangesBtn to False
         WebSet pbRender of oDeleteBtn to bHasRecord
         WebSet pbRender of oBtnEliminarDirecto to bHasRecord
+        WebSet pbRender of oBtnVerJugadores to bHasRecord
+        WebSet pbRender of oJugadoresBtn to bHasRecord
 
         If (NavigateData.bReadOnly and not(bIsNew)) Begin
             WebSet pbRender of oEditBtn to True
@@ -217,9 +267,15 @@ Object oZoomEquipo is a cWebView
     End_Procedure
 
     Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
+        String sViewName
         Forward Send OnNavigateBack NavigateData hoInvokingView
 
-        If (liga.ID <> 0) Begin
+        Move "" to sViewName
+        If (hoInvokingView <> 0) Begin
+            Get WebObjectName of hoInvokingView to sViewName
+        End
+
+        If (Lowercase(sViewName) = "oselectliga" and liga.ID <> 0) Begin
             Send Find of oliga_DD EQ 1
             WebSet psLigaID to (String(liga.ID))
             Set Field_Changed_Value of oequipo_DD Field equipo.LigaID to liga.ID

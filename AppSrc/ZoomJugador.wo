@@ -152,28 +152,11 @@ Object oZoomJugador is a cWebView
             End_Procedure
         End_Object
 
-        // Lista informativa con las posiciones asignadas al jugador actual
-        Object oListPosiciones is a cWebList
-            Set Server to ojugadorposicion_DD
-            Set piColumnSpan to 12
-            Set piColumnIndex to 0
-            Set piMinHeight to 160
-            Set pbShowHeader to True
-            Set pbServerOnRowClick to False
-            Set psCSSClass to "MobileList"
-
-            Object oPosicionNombre is a cWebColumn
-                Entry_Item posicion.Nombre
-                Set psCaption to "Posiciones asignadas"
-                Set piWidth to 500
-            End_Object
-        End_Object
-
         // Boton para editar posiciones del jugador (visible solo en modo edicion)
         Object oBtnVerPosiciones is a cWebButton
             Set piColumnSpan to 12
             Set piColumnIndex to 0
-            Set psCaption to "Editar posiciones"
+            Set psCaption to "Editar Posiciones"
             Set psCSSClass to "WebButtonPrimary"
 
             WebRegisterPath ntNavigateForward oSelectJugadorPosicion
@@ -190,6 +173,23 @@ Object oZoomJugador is a cWebView
                 Move "JugadorID" to NavigateData.NamedValues[iElements].sName
                 Move (String(jugador.ID)) to NavigateData.NamedValues[iElements].sValue
             End_Procedure
+        End_Object
+
+        // Lista informativa debajo del boton con las posiciones asignadas al jugador actual
+        Object oListPosiciones is a cWebList
+            Set Server to ojugadorposicion_DD
+            Set piColumnSpan to 12
+            Set piColumnIndex to 0
+            Set piHeight to 180
+            Set pbShowHeader to True
+            Set pbServerOnRowClick to False
+            Set piSortColumn to -1
+
+            Object oPosicionNombre is a cWebColumn
+                Entry_Item posicion.Nombre
+                Set psCaption to "Posiciones asignadas"
+                Set piWidth to 500
+            End_Object
         End_Object
 
         // Navegacion Undefined (Sprint 2): Boton directo desde ZoomJugador hacia SelectPosicion
@@ -263,7 +263,7 @@ Object oZoomJugador is a cWebView
         End_Object
 
         Object oPosicionesBtn is a cWebMenuItem
-            Set psCaption to "Editar posiciones"
+            Set psCaption to "Editar Posiciones"
             Set peActionDisplay to adBoth
 
             WebRegisterPath ntNavigateForward oSelectJugadorPosicion
@@ -288,6 +288,17 @@ Object oZoomJugador is a cWebView
         Integer iEqID
         Get Field_Current_Value of ojugador_DD Field jugador.EquipoID to iEqID
         WebSet psValue of oComboEquipo to (String(iEqID))
+    End_Procedure
+
+    // Carga desde el primer registro las posiciones del jugador en la lista secundaria
+    Procedure RefrescarListaPosiciones
+        If (HasRecord(ojugador_DD)) Begin
+            Send Rebuild_Constraints of ojugadorposicion_DD
+            Send FindFromTop of oListPosiciones
+        End
+        Else Begin
+            Send ClearGrid of oListPosiciones
+        End
     End_Procedure
 
     // Aplica el equipo elegido en el combo al DDO padre (oequipo_DD) y a la FK (jugador.EquipoID)
@@ -370,8 +381,7 @@ Object oZoomJugador is a cWebView
     Procedure OnNavigateBack tWebNavigateData NavigateData Handle hoInvokingView
         Forward Send OnNavigateBack NavigateData hoInvokingView
         Send SyncComboEquipo
-        Send Rebuild_Constraints of ojugadorposicion_DD
-        Send GridRefresh of oListPosiciones
+        Send RefrescarListaPosiciones
         Send SetActionButtons
     End_Procedure
 
@@ -425,16 +435,14 @@ Object oZoomJugador is a cWebView
         End
 
         Send SyncComboEquipo
-        Send Rebuild_Constraints of ojugadorposicion_DD
-        Send GridRefresh of oListPosiciones
+        Send RefrescarListaPosiciones
         Send SetActionButtons
     End_Procedure
 
     Procedure OnShow
         Forward Send OnShow
         Send SyncComboEquipo
-        Send Rebuild_Constraints of ojugadorposicion_DD
-        Send GridRefresh of oListPosiciones
+        Send RefrescarListaPosiciones
         Send SetActionButtons
     End_Procedure
 
